@@ -1,6 +1,6 @@
 {
   "name": "flowai-swarm",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "description": "One manager session and its child sessions on task files (start-child, children-status, close-swarm); each child records its state with session-status from core. Starting, messaging and archiving children need a host with session control.",
   "author": {
     "name": "korchasa"
