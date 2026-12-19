@@ -1,0 +1,11 @@
+{
+  "name": "flowai-modes",
+  "description": "Reply modes for the current session — concise, explanatory, learning, proactive — and a switch back to the default (concise-mode, explanatory-mode, learning-mode, proactive-mode, default-mode).",
+  "version": "0.16.7",
+  "author": {
+    "name": "korchasa"
+  },
+  "repository": "https://github.com/korchasa/flowai",
+  "homepage": "https://github.com/korchasa/flowai#claude-code-plugin-marketplace",
+  "license": "MIT"
+}
