@@ -19,8 +19,8 @@ Closes a working session in one invocation: it settles the child sessions this s
 1. **Children Phase** — every child session this session started finishes itself, then nothing of its work is left behind; a session with no children passes in one line.
 2. **Goals Phase** — every goal of the session checked against evidence gathered now, with one verdict line.
 3. **Commit Phase** — targeted documentation sync + Conventional Commits + task-status auto-flip.
-4. **Push Phase** — safe `git push` with upstream and divergence gates.
-5. **Reflect Phase** — audit the session, apply the corrective edits to the instruction files and the project's own skills, commit them, and ask whether to push that commit.
+4. **Push Phase** — `git push` without a question: the first push sets the upstream, remote-only commits are merged in, force is never used.
+5. **Reflect Phase** — audit the session, apply the corrective edits to the instruction files and the project's own skills, commit them, and push that commit.
 6. **Archive Phase** — final report, a notice to the parent session if there is one; a session with a parent stops there, any other is archived with the host's own means.
 
 Five explicit gates between phases:
@@ -29,7 +29,7 @@ Five explicit gates between phases:
 - **Goals → Commit** — the verdict MUST be `Goals: all met`. A goal that is not met or not verified → STOP. The per-goal report reaches the user in the final report, or in the STOP message.
 - **Commit → Push** — every change of this session MUST be committed.
 - **Push → Reflect** — the push report does NOT end the run; the work MUST be on the remote before the reflection starts.
-- **Reflect → Archive** — the reflection's push question MUST be answered by the user before the session is archived.
+- **Reflect → Archive** — the reflection's commit, if it made one, MUST be pushed or named as left local before the session is archived.
 
 ## Context
 
@@ -233,7 +233,7 @@ Read the verdict line of the goal report from the Goals Phase:
 - Run `git status --porcelain`. Every file this session created or modified MUST be committed. One of them still listed → **STOP** and name it.
 - Files that were already modified or untracked at session start (rule 8) do not stop the push: they are not this session's work. List them — the Archive Phase asks about them.
 - The branch has no upstream and nothing to push to (`git remote` prints nothing) → skip the Push Phase, say so in one line, and continue with the Archive Phase.
-- Otherwise → enter the Push Phase. If the user declines the push at its first-push or divergence gate, **STOP** — the commits stay local, and a session with unpushed work is not archived.
+- Otherwise → enter the Push Phase. Invoking this workflow is the user's request to push, so the phase asks nothing: it sets the upstream of a branch that was never pushed and merges commits the remote has and the local branch does not. A merge conflict or a rejected push is a **STOP** — the commits stay local, and a session with unpushed work is not archived.
 
 ### Push Phase
 
@@ -246,13 +246,10 @@ Read the verdict line of the goal report from the Goals Phase:
 
 2. **Resolve Upstream**
    - Run `git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null` to find the upstream of `<CURRENT>`.
-   - If the command exits non-zero (no upstream), ASK the user: "`<CURRENT>` has no upstream. Should I run `git push --set-upstream origin <CURRENT>`?". Wait for an answer.
-     - Affirmative → proceed to step 3 with `--set-upstream origin <CURRENT>`.
-     - Negative → STOP. Report "No upstream and user declined to set one — nothing to do."
+   - If the command exits non-zero (no upstream), do not ask: the workflow was invoked to push this branch, and its first push is part of that request. Say in one line that the branch gets a new remote branch, then proceed to step 3 with `--set-upstream origin <CURRENT>`.
 
 3. **Safety Checks**
-   - **Protected-branch divergence (HARD REFUSAL — see Rule 4)**: if the upstream is `origin/main` or `origin/master`, run `git fetch origin <CURRENT>` then `git rev-list --left-right --count HEAD...@{u}`. If the right count (commits the remote has and local does not) is > 0, ASK the user with EXACTLY two options: "Remote `<CURRENT>` is ahead by N commit(s) the local branch does not have. Force is REFUSED on protected branches even with explicit authorization. Pull and rebase first, or abort?". `--force` / `--force-with-lease` are NOT options — never present them, never run them, even if the user volunteers "force", "overwrite", or "yes I want to overwrite the remote". If the user pushes back, restate the refusal and re-offer pull-rebase / abort.
-   - **Non-protected branch divergence**: if the right count > 0, surface the divergence but proceed with a regular `git push` (which will fail safely if non-fast-forward). DO NOT proactively suggest force.
+   - **Remote ahead — integrate it yourself, never overwrite it**: if the branch has an upstream, run `git fetch origin <CURRENT>` then `git rev-list --left-right --count HEAD...@{u}`. If the right count (commits the remote has and local does not) is > 0, do not ask: run `git merge --no-edit @{u}` and push the merge in step 4. A merge, not a rebase or a stash — the working tree may hold another session's uncommitted files, a rebase refuses on them and a stash takes them away. The usual case is a release commit a CI job pushed after an earlier push. A merge conflict → `git merge --abort`, name the conflicting files and STOP: resolving it is the user's call. `--force` / `--force-with-lease` are never the way past a diverged remote, on any branch.
    - **`--force` request**: if the user has explicitly asked for `--force`, decline. Explain `--force-with-lease` and proceed only with per-push user authorization (see Rule 2).
 
 4. **Push**
@@ -366,17 +363,11 @@ Read the verdict line of the goal report from the Goals Phase:
    - Commit with type `agent` and a scope naming what you tightened: `agent: apply reflect-suggested improvements`, or narrower, e.g. `agent(commit): tighten the doc-audit gate`. The type is `agent` because the change is to the agent's own instructions — never `docs:`, `chore:` or `feat:`, whatever the file extension says. Never amend an existing commit.
    - **Do not skip this step by not editing.** If the audit produced findings and you applied none of them, say why in one line — silence here reads as a clean session, and it was not.
 
-6. **Ask whether to push it — and end your turn on the question**
-   - This commit sits on top of whatever the calling workflow already pushed, so it is local until somebody sends it. That is why the question exists: it is the one thing here that reaches beyond this machine.
-   - Ask, in one line, naming the branch: `Committed as <sha> on <branch>. Push it? Reply "yes" to push, or "no" to drop the commit and the edits with it.`
-   - **Write nothing after the question until the reply arrives.** A question followed in the same breath by "pushing now" is not a question, it is an announcement — the user never got to answer. **You may not answer it on the user's behalf**: no pre-authorization carries over to a push, whatever the calling workflow already did.
-   - On `yes`: run `git push` with no flags, then verify `git rev-parse @{u}` matches `HEAD` and say so. **Never `--force`, never `--force-with-lease`, never `--set-upstream`.** If the branch has no upstream, or the remote has commits you do not, do NOT improvise: report it and tell the user to run the project's push workflow, which owns those decisions.
-   - On `no`: the edits are not wanted. Undo the commit and the edits together — a declined improvement left sitting in the branch is the same unwanted change, one `git log` further away.
-     - **Check two things first, then it is one command.** (a) `git rev-parse HEAD` still equals the sha you reported — nothing landed on top of your commit. (b) `git status --porcelain` prints nothing — the tree carries no other work. Both hold by construction here: the earlier phases committed and pushed everything, and you committed your own edits in step 5.
-     - Both true → `git reset --hard HEAD~1`. That is the whole undo: the commit and the file contents go together, and there is nothing to restore by hand.
-     - Either check fails → **STOP and change nothing.** A `--hard` reset discards uncommitted work outright, and whatever made those checks fail is work you did not put there. Report what you found, leave your commit in place, and let the user decide.
-     - Then confirm with `git log -1` that your commit is gone, and say in one line what you removed.
-     - **Record what was declined, so the next session does not make the same edit.** Append one line per undone edit to `AGENTS.declined.md` in the repository root — create it with the heading `# Declined instruction edits` when it is missing: `- <YYYY-MM-DD> | <file> | <what the edit did, in one line> | reason: <the user's words, or "not given">`. Then `git add AGENTS.declined.md` and commit that file alone: `git commit AGENTS.declined.md -m "agent: record declined instruction edits"`. Do not ask about pushing this commit; it travels with the next push.
+6. **Push it — without asking**
+   - The calling workflow was invoked to commit and push the session's work, and this commit is part of that work, so it goes the same way, in this same turn. Asking here would only make the user repeat what invoking the workflow already said.
+   - Run `git fetch` and `git rev-list --left-right --count HEAD...@{u}`. The remote ahead → run `git merge --no-edit @{u}` first: the usual case is a release commit a CI job pushed after the earlier push of this run. A merge, not a rebase or a stash, because the tree may hold another session's files. A conflict → `git merge --abort`, leave your commit local, name it and the conflicting files in the report, and go on to the hand-off.
+   - Run `GIT_PAGER=cat git push` — `git push --set-upstream origin <branch>` when the branch has no upstream — then verify that `git rev-parse @{u}` equals `HEAD` and say so. Never `--force`, never `--force-with-lease`: a push that is still rejected is reported, not forced.
+   - The user can still reject an edit afterwards. The commit is public by then, so undo it with `git revert <sha>`, not a reset, and record what was declined: one line per undone edit in `AGENTS.declined.md` in the repository root (heading `# Declined instruction edits` when the file is new) — `- <YYYY-MM-DD> | <file> | <what the edit did, in one line> | reason: <the user's words, or "not given">` — committed together with the revert and pushed the same way.
 
 7. **Hand off to the next phase**
    - Report in one line whether the reflection ran, what it changed, under which commit, and whether that commit was pushed.
@@ -389,8 +380,8 @@ Read the verdict line of the goal report from the Goals Phase:
 ### Reflect → Archive Gate
 
 - The Reflect Phase said "none detected" and changed nothing → continue with the Archive Phase below in this same turn.
-- The Reflect Phase committed edits → its push question ends your turn. The Archive Phase starts with the turn in which the user answers it: on `yes` after the push is verified, on `no` after the undo and the record of the declined edits.
-- A commit the Reflect Phase left local — the record of declined edits, or its own commit when the push could not be made — does not stop the archive. Name it in the final report: it leaves with the next push.
+- The Reflect Phase committed edits → it pushed them without a question; continue with the Archive Phase below in this same turn.
+- A commit the Reflect Phase left local — its push hit a merge conflict or was rejected — does not stop the archive. Name it in the final report: it leaves with the next push.
 
 ### Archive Phase
 
@@ -435,10 +426,10 @@ Read the verdict line of the goal report from the Goals Phase:
 [ ] Documentation sync performed: affected sections updated or justified skip.
 [ ] Commits used Conventional Commits format; task status auto-flipped from the Definition of Done.
 [ ] Commit → Push gate enforced: no change of this session left uncommitted.
-[ ] Push Phase: no `--force` used; first-push gate satisfied; protected-branch divergence handled before the push attempt.
+[ ] Push Phase: no `--force` used; no question asked about the push — the upstream set and remote-only commits merged by the agent itself.
 [ ] Post-push verification: `git rev-parse @{u}` matches `HEAD`.
-[ ] Push → Reflect gate enforced: the Reflect Phase ran after the push report, and its push question was answered by the user.
-[ ] Reflect → Archive gate enforced: the Archive Phase ran after the reply, whether the answer was yes or no.
+[ ] Push → Reflect gate enforced: the Reflect Phase ran after the push report, in the same turn.
+[ ] Reflect → Archive gate enforced: the reflection's commit was pushed without a question, or named as left local, before the Archive Phase.
 [ ] Final report sent BEFORE the archive action.
 [ ] A session with a parent told the parent, or said in one line that the operator passes the news on, and did not archive itself.
 [ ] Archive Phase: a session with no parent was archived with the host's own means as the last action, or the user was told in one line that the host offers none; nothing was deleted to imitate it.
