@@ -126,12 +126,13 @@ ship is the terminal composite of the SDLC: by the time the agent exits, the wor
    - **Surgical edit only**: the rest of the SRS file stays byte-identical. Do not re-format, do not touch other sections, do not adjust whitespace anywhere except the inserted/extended line.
 
 5b. **Update Documentation Index (FR-DOC-INDEX)** — execute immediately, no permission needed. This is a write step, not a planning step.
-   - Resolve `index` from AGENTS.md. For every FR-ID in the task's `implements:` frontmatter, register a row there.
-   - If the resolved `index` file does not exist, create it with a `## FR` heading (additional sections like `## SDS`, `## NFR` may be added by other skills; do not pre-scaffold them here).
+   - Resolve `index` from AGENTS.md. For every FR-ID in the task's `implements:` frontmatter whose section already exists in the resolved `SRS`, register a row there.
+   - An FR without an SRS section gets no row now. Its row would point at an anchor that does not exist yet, and the project's anchor check rejects a dead reference. The row is written together with the section, by the DoD item of rule 8.
+   - If there is a row to write and the resolved `index` file does not exist, create it with a `## FR` heading (additional sections like `## SDS`, `## NFR` may be added by other skills; do not pre-scaffold them here).
    - Within `## FR`, ensure exactly one row per FR-ID. Row format (SALP):
      `- [REF:fr:<id> | <FR-ID>] — <one-line summary> — <status>`
-     - `<id>` — lower-kebab of the FR mnemonic (strip `FR-` prefix, lowercase, preserve `.` for hierarchical IDs like `FR-DIST.MARKETPLACE` → `dist.marketplace`). The reference resolves against the `[ANC:fr:<id>]` token next to the SRS heading. If the SRS section does not yet exist, write the REF anyway — develop/commit will add the matching ANC when the SRS section is added, at which point `scripts/check-salp.ts` will resolve it.
-     - `<one-line summary>` — pull from the SRS `**Description:**` first sentence if the section exists, otherwise reuse the task title (or a short paraphrase ≤80 chars).
+     - `<id>` — lower-kebab of the FR mnemonic (strip `FR-` prefix, lowercase, preserve `.` for hierarchical IDs like `FR-DIST.MARKETPLACE` → `dist.marketplace`). The reference resolves against the `[ANC:fr:<id>]` token next to the SRS heading.
+     - `<one-line summary>` — pull from the SRS `**Description:**` first sentence (or a short paraphrase ≤80 chars).
      - `<status>` — mirror the SRS `**Status:**` value if present, else `[ ]`.
    - Sort rows alphabetically by FR-ID inside `## FR` before writing.
    - Idempotent: if a row already exists for the FR-ID, only update its summary or status if the existing one is now stale; do not duplicate.
