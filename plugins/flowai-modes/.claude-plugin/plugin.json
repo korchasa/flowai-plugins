@@ -1,7 +1,7 @@
 {
   "name": "flowai-modes",
   "description": "Reply modes for the current session — concise, explanatory, learning, proactive — and a switch back to the default (concise-mode, explanatory-mode, learning-mode, proactive-mode, default-mode).",
-  "version": "0.16.12",
+  "version": "0.16.13",
   "author": {
     "name": "korchasa"
   },

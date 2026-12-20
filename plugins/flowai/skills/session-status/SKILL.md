@@ -46,8 +46,8 @@ turn usually quotes only the beginning of the child's last message.
    file counts as editing it, where the project keeps a task's status in the
    file's location.
 2. **Four states, nothing else**: `working`, `blocked on operator`, `done`,
-   `failed`. Never write a state of your own wording, and never write
-   `stalled` — only a manager derives that, from outside.
+   `failed`. Write no state of your own wording, and not `stalled` — only a
+   manager derives that, from outside.
 3. **Tick what this session finished and saw proof of.** That covers every
    checklist in the task file — the Definition of Done, action points,
    checkbox steps of the solution. The proof is a command result or the file
@@ -81,7 +81,7 @@ turn usually quotes only the beginning of the child's last message.
    - **Not verified**: every claim of this session that was not checked.
    - **Follow-ups**: things noticed for later that are outside this task.
    - **Branch**: run `git branch --show-current` and `git status --porcelain`; when the branch has an upstream, `git rev-list --count @{u}..HEAD`. Say: the branch, whether the session's work is committed, whether it is pushed, and whether it is merged into the main branch when you can tell.
-   - **Told directly by the operator**: instructions and decisions the operator gave in THIS session that change the assignment or that others who share the task should know. "Nothing" when there are none.
+   - **Told directly by the operator**: instructions and decisions the operator gave in this session that change the assignment or that others who share the task should know. "Nothing" when there are none.
 
 3. **Write the task file**
    - Compare the task's recorded status with where the work really stands, and when they differ, change the record yourself — do not ask the operator to. Record it where and how the project keeps it: a frontmatter field, a status line, the folder the file sits in; the project's task rules say which, and they win over this skill. A recorded status that disagrees with the work is the first thing a reader of the task list trusts, and a task check may reject it, so fix it now rather than leave it to the next commit. Without project rules, the frontmatter `status:` follows the commit workflow: no Definition-of-Done item ticked → `to do`, some → `in progress`, all → `done`; `superseded` and `done` stay as they are.
