@@ -303,7 +303,7 @@ After completing the Review report:
      - **Absent**: output `No CI declared in AGENTS.md — skipping CI await.` and continue to step 7 (`7. **Hand off to the next phase**
    - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
    - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-task` the Reflect Phase follows it in this same turn.`).
+   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.`).
      - **Malformed** (missing either `Provider:` or `Status command:`): stop with `## CI/CD section is malformed — required keys: Provider, Status command. Found: <list of present keys>.` Do not fall back silently.
      - **Well-formed**: continue.
    - **Resolve tunables** (optional keys in `## CI/CD`):
@@ -333,7 +333,7 @@ After completing the Review report:
 7. **7. **Hand off to the next phase**
    - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
    - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-task` the Reflect Phase follows it in this same turn.**
+   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.**
 
 </step_by_step>
 
