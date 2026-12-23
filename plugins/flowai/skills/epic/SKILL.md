@@ -39,7 +39,7 @@ documentation, web) to understand the problem before asking the user.
 3. **Chat-First Reasoning**: Present the phase decomposition in chat first, not in the file.
 4. **No SwitchMode**: Do not call SwitchMode tool.
 5. **Proactive Resolution**: Follow `Proactive Resolution` rule from `## Planning Rules` in AGENTS.md.
-6. **Stop-Analysis Protocol**: Follow Stop-Analysis rules from `# YOU MUST` in AGENTS.md.
+6. **Stop-Analysis Protocol**: Follow the Stop-Analysis rules of AGENTS.md: the `STOP-ANALYSIS REPORT` rule in the `Diagnosing Failures` section.
 7. **AGENTS.md Planning Rules**: Follow all rules from `## Planning Rules` section in AGENTS.md.
 8. **Living Document**: Per-phase Status (`not-started` → `in-progress` → `done`) is updated during implementation. Top-level frontmatter `status` is derived from the tick count of the epic-wide `## Definition of Done`, never chosen: whoever changes one of those checkboxes sets it in the same edit, and `commit` / `review-and-commit` re-derive it.
 9. **Phase Size Guard**: Each phase contains ≤50 requirements and targets ≤5 files per task; split it when it exceeds either.
