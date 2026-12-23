@@ -273,10 +273,10 @@ After completing the Review report:
    - A file of yours changed since the review and you did not change it → report and stop: the verdict does not cover it. New changes in other files are somebody else's work and stop nothing.
    - **Do not run `git diff` for the rest of this phase, in any form** — not `git diff`, not `--cached`, not `--stat`, not a single file path, not to confirm what you staged and not to compare the working tree with the index. You have already read this content, and `git add` moves files between index and working tree without altering what is inside them, so a second read returns what you already have and spends the context this phase exists to save. `git status -s` answers the only open question here: which files are staged. The one exception is a file that also holds somebody else's edits: read its diff to cut out your hunks.
    - **Do not run the project's tests or check command here either, for the same reason.** Verification belongs to the phase that already ran it, and this phase only adds comments, traceability markers and documentation, none of which change what the code does. Re-running the suite after adding a `[REF:...]` marker re-pays its whole cost to re-confirm a verdict already in your context. An edit that could change behaviour does not belong in this phase.
-   - **Pick out this session's changes — the later steps work on them alone.** "The changes", "the diff" and "changed files" below mean this set.
+   - **Pick out this session's changes — the later steps work on them alone.** "The changes", "the diff" and "changed files" below mean this set. Other sessions and people may be working in this same tree right now, so uncommitted changes you did not make are normal: they are somebody's work in progress, not a leftover of yours to settle.
      - Yours: what this session did — your own edits, the files your commands generated, the work of subagents you started — and any change the user calls theirs or asks you to commit ("I added X in Y", "commit my changes"), even when it predates the session. In a session that edited nothing, a request to commit the current changes covers the whole uncommitted set; a request to finish the session does not.
      - A file missing from the git status of the session start is not yours for that reason: a parallel session may have created it since. Go by what you did.
-     - Everything else belongs to somebody else. Do not stage, edit, revert, stash, delete or ignore it, do not ask about it, and do not list it.
+     - Everything else belongs to somebody else. Do not stage, edit, revert, stash, delete or ignore it, and do not ask about it.
      - You cannot tell whose a change is → leave it uncommitted, name it in one line of the report, and go on.
      - Nothing of yours → report "Nothing to commit" and end this workflow's commit steps, whatever else the tree holds.
 2. **Documentation Sync** _(required — do not skip)_
@@ -336,7 +336,7 @@ After completing the Review report:
 5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle actions are the Definition-of-Done ticks of step 0 and the status derivation in step 4.3; `status: superseded` records are preserved.
 6. **Verify That Nothing of Yours Is Left**
    - Run `git status` to confirm that every change of this session is committed. One is left → commit it, or say why it stays.
-   - Other people's changes are still there, as they were before. That is the expected end state: do not investigate or report them.
+   - Other people's changes are still there, as they were before. That is the expected end state: do not investigate them.
 </step_by_step>
 
 ### Commit → Push Gate
