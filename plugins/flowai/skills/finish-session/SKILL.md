@@ -246,7 +246,7 @@ Read the verdict line of the goal report from the Goals Phase:
 - Run `git status --porcelain`. Every file this session created or modified is committed. One of them still listed → stop and name it.
 - Files this session did not change (rule 8) do not stop the push. Do not ask about them.
 - The branch has no upstream and nothing to push to (`git remote` prints nothing) → skip the Push Phase, say so in one line, and continue with the Archive Phase.
-- Otherwise → enter the Push Phase. Invoking this workflow is the user's request to push, so the phase asks nothing: it sets the upstream of a branch that was never pushed and merges commits the remote has and the local branch does not. A merge conflict or a rejected push is a stop: the commits stay local, and a session with unpushed work is not archived.
+- Otherwise → enter the Push Phase. Invoking this workflow is the user's request to push, so the phase asks nothing: it sets the upstream of a branch that was never pushed and merges commits the remote has and the local branch does not. Somebody's uncommitted files in the way of that merge are not a stop: the phase merges in a temporary worktree. A merge conflict or a rejected push is a stop: the commits stay local, and a session with unpushed work is not archived.
 
 ### Push Phase
 
@@ -263,6 +263,13 @@ Read the verdict line of the goal report from the Goals Phase:
 
 3. **Safety Checks**
    - **Remote ahead — integrate it yourself, never overwrite it**: if the branch has an upstream, run `git fetch origin <CURRENT>` then `git rev-list --left-right --count HEAD...@{u}`. If the right count (commits the remote has and local does not) is > 0, do not ask: run `git merge --no-edit @{u}` and push the merge in step 4. A merge, not a rebase or a stash — the working tree may hold another session's uncommitted files, a rebase refuses on them and a stash takes them away. The usual case is a release commit a CI job pushed after an earlier push. A merge conflict → `git merge --abort`, name the conflicting files and stop: resolving it is the user's call. `--force` / `--force-with-lease` are never the way past a diverged remote, on any branch.
+   - **Git refuses the merge because uncommitted files are in the way** ("would be overwritten by merge"): this is not a conflict and not a stop. Somebody is editing a file the remote also changed; the commits themselves may still merge. Do not ask, and do not move those files aside: a stash, `--autostash` included, takes them from the person who is editing them. Merge and push from a temporary worktree instead, with `<scratch>` a new path outside this checkout:
+     1. `git worktree add --detach <scratch> HEAD`
+     2. `git -C <scratch> merge --no-edit origin/<CURRENT>` — a conflict here → `git -C <scratch> merge --abort`, remove the worktree, name the conflicting files and stop.
+     3. `git -C <scratch> rev-parse HEAD` — note it as `<PUSHED>`, then `GIT_PAGER=cat git -C <scratch> push origin HEAD:refs/heads/<CURRENT>`. This replaces the push of step 4.
+     4. `git worktree remove <scratch>`
+     - In steps 5 and 6 `<PUSHED>` stands for `HEAD`: compare `@{u}` with it, and export it as `SHA`.
+     - The local branch now lacks the remote commits and the merge. Leave it so and say it in one line: moving it would touch the same files.
    - **`--force` request**: if the user has explicitly asked for `--force`, decline. Explain `--force-with-lease` and proceed only with per-push user authorization (see Rule 2).
 
 4. **Push**
@@ -316,7 +323,7 @@ Read the verdict line of the goal report from the Goals Phase:
 ### Push → Reflect Gate
 
 - The push report does not end the run. The next phase is the Reflect Phase below; run it in this same turn, without waiting for the user to ask for it.
-- You are only here if the push succeeded and `git rev-parse @{u}` equals `HEAD`, or the Push Phase was skipped because the repository has no remote. A failed push, a CI failure handed to an investigation, or a CI anomaly is a stop (rule 5) and never arrives here.
+- You are only here if the push succeeded and `git rev-parse @{u}` equals `HEAD` (or the merge commit pushed from a temporary worktree), or the Push Phase was skipped because the repository has no remote. A failed push, a CI failure handed to an investigation, or a CI anomaly is a stop (rule 5) and never arrives here.
 
 ### Reflect Phase
 
@@ -378,8 +385,8 @@ Read the verdict line of the goal report from the Goals Phase:
 
 6. **Push it — without asking**
    - The calling workflow was invoked to commit and push the session's work, and this commit is part of that work, so it goes the same way, in this same turn; asking would make the user repeat what the invocation already said.
-   - Run `git fetch` and `git rev-list --left-right --count HEAD...@{u}`. The remote ahead → run `git merge --no-edit @{u}` first: the usual case is a release commit a CI job pushed after the earlier push of this run. A merge, not a rebase or a stash, because the tree may hold another session's files. A conflict → `git merge --abort`, leave your commit local, name it and the conflicting files in the report, and go on to the hand-off.
-   - Run `GIT_PAGER=cat git push` — `git push --set-upstream origin <branch>` when the branch has no upstream — then verify that `git rev-parse @{u}` equals `HEAD` and say so. Never `--force`, never `--force-with-lease`: a push that is still rejected is reported, not forced.
+   - Run `git fetch` and `git rev-list --left-right --count HEAD...@{u}`. The remote ahead → run `git merge --no-edit @{u}` first: the usual case is a release commit a CI job pushed after the earlier push of this run. A merge, not a rebase or a stash, because the tree may hold another session's files. Git refuses the merge because it would overwrite uncommitted files → merge and push from a temporary worktree, with the commands of the Push Phase, step 3. A conflict → `git merge --abort`, leave your commit local, name it and the conflicting files in the report, and go on to the hand-off.
+   - Run `GIT_PAGER=cat git push` — `git push --set-upstream origin <branch>` when the branch has no upstream — then verify that `git rev-parse @{u}` equals `HEAD`, or the merge commit you pushed from the temporary worktree, and say so. Never `--force`, never `--force-with-lease`: a push that is still rejected is reported, not forced.
    - The user can still reject an edit afterwards. The commit is public by then, so undo it with `git revert <sha>`, not a reset, and record what was declined: one line per undone edit in `AGENTS.declined.md` in the repository root (heading `# Declined instruction edits` when the file is new) — `- <YYYY-MM-DD> | <file> | <what the edit did, in one line> | reason: <the user's words, or "not given">` — committed together with the revert and pushed the same way.
 
 7. **Hand off to the next phase**
@@ -436,8 +443,8 @@ Read the verdict line of the goal report from the Goals Phase:
 [ ] Commits used Conventional Commits format; the Definition-of-Done items the goal check found met are ticked in this session's task file; task status auto-flipped from the Definition of Done.
 [ ] Commit → Push gate enforced: no change of this session left uncommitted.
 [ ] Files this session did not change were not committed or asked about, and no phase stopped because of them, the archive included.
-[ ] Push Phase: no `--force` used; no question asked about the push — the upstream set and remote-only commits merged by the agent itself.
-[ ] Post-push verification: `git rev-parse @{u}` matches `HEAD`.
+[ ] Push Phase: no `--force` used; no question asked about the push — the upstream set and remote-only commits merged by the agent itself, from a temporary worktree when uncommitted files blocked the merge.
+[ ] Post-push verification: `git rev-parse @{u}` matches `HEAD`, or the merge commit pushed from the temporary worktree.
 [ ] Push → Reflect gate enforced: the Reflect Phase ran after the push report, in the same turn.
 [ ] Reflect → Archive gate enforced: the reflection's commit was pushed without a question, or named as left local, before the Archive Phase.
 [ ] Final report sent before the archive action.
