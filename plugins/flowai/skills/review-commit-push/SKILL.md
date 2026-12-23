@@ -17,7 +17,7 @@ effort: high
 User-invoked command for the tail of the SDLC cycle: the code is already written and sits uncommitted in the working tree, and the user wants it reviewed, committed, pushed to the remote and the session reflected on, in a single invocation.
 
 1. **Review Phase** — QA + lead-engineer review of the diff with a structured verdict.
-2. **Commit Phase** — targeted documentation sync + Conventional Commits + task-status auto-flip. Reuses the diff read in the Review Phase.
+2. **Commit Phase** — Definition-of-Done ticks from the review's report + targeted documentation sync + Conventional Commits + task-status auto-flip. Reuses the diff read in the Review Phase.
 3. **Push Phase** — safe `git push` with upstream and divergence gates.
 4. **Reflect Phase** — audit the session, criticise the findings, apply the corrective edits to the instruction files, show them, commit them, and ask whether to push that commit.
 
@@ -92,14 +92,14 @@ review-commit-push is `review-and-commit` extended to the remote: by the time th
 4. **QA: Task Completion**
    - Map each requirement/plan item to concrete changes in the diff.
    - Flag requirements with no corresponding changes as `[critical] Missing`.
-   - Flag plan items marked "done" but not present in diff as `[critical] Phantom completion`.
+   - **Definition of Done states**: for each Definition-of-Done item of the task file whose checkbox this diff changed or that the diff relates to by the mapping above, report one state in `### Definition of Done`: `holds` (name the evidence you observed), `does not hold`, or `cannot be checked from here`. Ticked while its evidence fails → `[critical] Phantom completion`. Ticked and not checkable from here → `not verified`, a `[warning]`, never `[critical]`. Holds and not ticked → `holds, box not ticked`: a `[warning]` when this report is the review's final answer, a plain note when a commit phase follows. On `Request Changes`, open the findings with the ticked boxes to untick. Tick and untick nothing yourself (Rule 11): the commit phase after an approving review writes the ticks from this report.
    - Check for regressions: do changed files break existing functionality?
    - **Doc drift**: for each changed source path, read the docs that describe it (the Documentation Map in AGENTS.md when present, else the resolved `SRS` / `SDS` / `README`). A doc still describing behaviour the diff removed or changed → `[warning] Doc drift` naming the doc `file:line` and the contradicting hunk. Drift alone is not `[critical]` and does not block the verdict — the commit phase owns Documentation Sync, so escalating here would stop the workflow before the step that fixes it. Do not edit the doc in this review.
 
 4a. **FR Coverage Audit** _(blocking gate — see Requirements Lifecycle in AGENTS.md)_
    - **Applicability first**: this gate encodes a project convention, not a universal rule. It applies only when the project itself declares it — an `SRS` role resolves from AGENTS.md and that AGENTS.md mandates FR traceability (acceptance references, `[REF:fr:<id>]` code markers). Neither present → skip 4a entirely, record `FR coverage gate not applicable — project declares no requirements lifecycle` in `### Degradation Notes`, and emit no `missing code marker` / `no acceptance reference` finding: inventing the convention for a project that does not use it turns every clean diff into `Request Changes`. **The `SRS` role resolves but its file does not exist** → skip 4a the same way: record `FR coverage gate not applicable — <SRS path> does not exist` in `### Degradation Notes`, and emit no `[critical]` (or any blocking) finding for the missing document or for an acceptance reference it would hold: creating the requirements document is `init`'s job, not this review's.
    - **FRs in scope**: (a) FR-* in the task file's `implements:`; (b) FR sections added/modified in the diff to `SRS`; (c) `[REF:fr:<id>]` SALP markers touched in the diff.
-   - **Per FR**: (1) SRS has `**Acceptance:**` with a runnable ref (test `path::name`, benchmark id, command, or `manual — <reviewer>`); missing/placeholder → `[critical] no acceptance reference`. (2) Run the evidence command (or `deno run -A scripts/check-fr-coverage.ts FR-<ID>`); non-zero / failing / `manual` without reviewer → `[critical] acceptance fails`. (3) FR claimed implemented but no `[REF:fr:<id>]` marker in changed source → `[critical] missing code marker`. (4) DoD `[x]` with no evidence run/cached pass → `[critical] Phantom completion`. (5) Only when the project's AGENTS.md declares the mandatory `**Rationale:**` field (a `Rationale-as-gate` rule or an equivalent sentence): every FR section the diff adds or modifies in `SRS` — scope (b) only, never an FR the diff merely cites — carries a non-empty `**Rationale:**` line saying why the requirement exists — either a sentence, or a link to a task (`[REF:task:<id>]`) whose Overview or weighed variants name the reason for this requirement; open the linked task to decide. Missing, empty, or a link to a task that only records the work done → `[critical] no rationale`, naming the FR. Report it; do not write the rationale yourself.
+   - **Per FR**: (1) SRS has `**Acceptance:**` with a runnable ref (test `path::name`, benchmark id, command, or `manual — <reviewer>`); missing/placeholder → `[critical] no acceptance reference`. (2) Run the evidence command (or `deno run -A scripts/check-fr-coverage.ts FR-<ID>`); non-zero / failing / `manual` without reviewer → `[critical] acceptance fails`. (3) FR claimed implemented but no `[REF:fr:<id>]` marker in changed source → `[critical] missing code marker`. (4) A ticked DoD item is graded as in step 4: evidence fails → `[critical] Phantom completion`; not checkable from here → `not verified`, a `[warning]`. (5) Only when the project's AGENTS.md declares the mandatory `**Rationale:**` field (a `Rationale-as-gate` rule or an equivalent sentence): every FR section the diff adds or modifies in `SRS` — scope (b) only, never an FR the diff merely cites — carries a non-empty `**Rationale:**` line saying why the requirement exists — either a sentence, or a link to a task (`[REF:task:<id>]`) whose Overview or weighed variants name the reason for this requirement; open the linked task to decide. Missing, empty, or a link to a task that only records the work done → `[critical] no rationale`, naming the FR. Report it; do not write the rationale yourself.
    - **Gate**: blocking — verdict cannot be `Approve` while any FR-gate issue remains.
 
 4b. **QA: Existing-Suite Execution** _(blocking gate — Rule 12)_
@@ -167,6 +167,7 @@ review-commit-push is `review-and-commit` extended to the remote: by the time th
    ### Verdict (plain language) — 2–4 sentences a non-coder acts on, answering ALL four questions explicitly, each in words of its own: (1) is the task complete; (2) is the design sound — say so even with no concern ("the design is sound"); (3) the key risks, or that there are none; (4) the next step. A blocking finding never replaces the design answer: a change can be well designed and still not mergeable. Accept WITHOUT reading the diff. MUST come first.
    ### Intents (≤5)
    ### QA Findings — [severity] file:line — description
+   ### Definition of Done — one line per item in scope (step 4): the item — its state — the evidence; add `box not ticked` or `ticked` where the box disagrees. Omit without a task file.
    ### Code Review Findings — [severity] file:line — description
    ### Catching Tests (pass on parent, fail on diff) — name, intent #, mutant killed?, failure, file:line
    ### Uncovered Risks — risk + reason no test (non-deterministic / I/O / etc.)
@@ -198,6 +199,13 @@ After completing the Review report:
 
 <step_by_step>
 
+0. **Definition of Done Ticks From the Preceding Report** _(only when a review or a goal check earlier in this run reported a state for Definition-of-Done items of this session's task file and no file of yours changed since that report; otherwise skip — a commit that no such report precedes writes no ticks)_
+   - The edits below go into the task file of this session only — for a child session of a swarm, its working file. Never edit a task file of another session: name it in the report and leave it.
+   - Tick every unticked Definition-of-Done item the report gave as `holds` or `met`, and write the date and what the report observed in the item's line. A goal that is `met` although its command is red only in files this session did not change is ticked with that note.
+   - Untick a ticked item the report gave as `does not hold` or `not met`, write the reason in its line, and name the item in the commit report.
+   - An item the report could not check (`cannot be checked from here`, `not verified`) keeps its box as it is.
+   - When a checkbox changed, set the frontmatter `status:` to the value the tick count gives (none ticked → `to do`, some → `in progress`, all → `done`); leave `superseded` alone; the project's own task rules win. An untick in a `done` task moves its status back here — the one place in this workflow where a task leaves `done`.
+   - This edit is the phase's own: it is not "a file of yours changed since the review" in step 1, and it is committed with the session's changes — in a commit of its own when it is the only change, which is why this step runs before step 1 can report "Nothing to commit". A task file git ignores is edited and not committed.
 1. **Verify Unchanged State**
    - The diff and file list are already in context from the prior phase. Do not re-read them.
    - Run only `git status -s` to confirm nothing changed between phases.
@@ -264,7 +272,7 @@ After completing the Review report:
      2. Verify the staged content matches the group's intent — check which files are staged with `git status --short`. When step 1 reused a diff from a prior phase rather than reading one, that is the whole check: staging moves files and cannot change content you have already read, so do not run `git diff` in any form (`--cached`, `--stat`, per-file) to re-confirm it.
      3. **Task Status Lifecycle** (FR-DOC-TASK-LIFECYCLE) — for each staged task file under the resolved `tasks` role with `date:` frontmatter (skip legacy flat-path), first check frontmatter `status:`. If it is `superseded`, require/keep `superseded_by:` and skip DoD derivation because the stale original DoD no longer maps to current reality. Otherwise count top-level `- [ ]`/`- [x]` items in `## Definition of Done`. Derive `status`: `K=0→"to do"`, `0<K<N→"in progress"`, `K=N→"done"` (warn if no DoD). Rewrite frontmatter and `git add` if it differs. Idempotent. Never downgrade `done`. Warn-only on parse errors.
      4. Commit with a Conventional Commits message (including any task-status frontmatter edit).
-5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle action is the status derivation in step 4.3; `status: superseded` records are preserved.
+5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle actions are the Definition-of-Done ticks of step 0 and the status derivation in step 4.3; `status: superseded` records are preserved.
 6. **Verify That Nothing of Yours Is Left**
    - Run `git status` to confirm that every change of this session is committed. One is left → commit it, or say why it stays.
    - Other people's changes are still there, as they were before. That is the expected end state: do not investigate or report them.
@@ -442,7 +450,7 @@ Output a combined summary:
 [ ] Documentation sync performed: affected sections updated or justified skip.
 [ ] Changes grouped by logical purpose.
 [ ] Commits used Conventional Commits format; task status auto-flipped per FR-DOC-TASK-LIFECYCLE.
-[ ] Task files preserved: no task file deleted (any shape); status derivation from DoD is the only lifecycle action.
+[ ] Task files preserved: no task file deleted (any shape); the Definition-of-Done ticks written from the review's report and the status derivation from DoD are the only lifecycle actions.
 [ ] Commit → Push gate enforced: no change of this run left uncommitted before the Push Phase; other people's files not touched, not asked about.
 [ ] Push Phase: no `--force` used; `--force-with-lease` only with explicit per-push authorization; first-push gate satisfied; protected-branch divergence handled before push attempt.
 [ ] Post-push verification: `git rev-parse @{u}` matches `HEAD`.

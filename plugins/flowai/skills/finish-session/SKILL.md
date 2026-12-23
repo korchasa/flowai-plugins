@@ -18,7 +18,7 @@ Closes a working session in one invocation: it settles the child sessions this s
 
 1. **Children Phase** — every child session this session started finishes itself, then nothing of its work is left behind; a session with no children passes in one line.
 2. **Goals Phase** — every goal of the session checked against evidence gathered now, with one verdict line.
-3. **Commit Phase** — targeted documentation sync + Conventional Commits + task-status auto-flip.
+3. **Commit Phase** — Definition-of-Done ticks from the goal report + targeted documentation sync + Conventional Commits + task-status auto-flip.
 4. **Push Phase** — `git push` without a question: the first push sets the upstream, remote-only commits are merged in, force is never used.
 5. **Reflect Phase** — audit the session, apply the corrective edits to the instruction files and the project's own skills, commit them, and push that commit.
 6. **Archive Phase** — final report, a notice to the parent session if there is one; a session with a parent stops there, any other is archived with the host's own means.
@@ -89,7 +89,7 @@ Finishing a session by hand takes several separate acts, and the first one — c
    - Remove its worktree when it still has one, the worktree is clean and the branch is merged or dropped: `git worktree remove <path>`.
    - Mark its bullet under `## Swarm` with `closed` and today's date.
    - Archive its session with the host's tool that archives another session (a child never archives itself). No such tool → say in one line that the operator archives it in the host's interface.
-   - When every `## Swarm` bullet is `closed`, tick the Definition-of-Done item `Swarm closed` of this session's task file, if it has one.
+   - When every `## Swarm` bullet is `closed`, tick the Definition-of-Done item `Swarm closed` of this session's task file, if it has one, and set the file's `status:` to the value the tick count gives.
    - Do not commit here: the Commit Phase commits this session's task file with the rest of the session's work.
    - Keep for the final report: the children closed, the follow-ups moved, the branches merged, dropped or kept.
 
@@ -128,6 +128,7 @@ Finishing a session by hand takes several separate acts, and the first one — c
    - `not verified` — nothing available here can confirm or refute it. Say what the user can run or look at to settle it.
    - `withdrawn` — the user cancelled it in this session.
    - A ticked checkbox whose evidence command fails is `not met`, and the report says that the box is ticked.
+   - A goal that is a Definition-of-Done item is reported with the text of its line and whether its box is ticked. `met` while the box is open → add the note `holds, box not ticked`. Tick nothing here: a commit phase that follows this check writes the tick.
    - **A command that is red only because of files this session did not change** does not make a goal `not met`: another session may be writing them in the same tree. It counts only when every error sits in such a file and none of them comes from this session's change — run the command on this session's files alone, where it can take paths, to show that. Then the status is `met`, and the evidence names the command, the file and the error. Do not fix the file or ask about it. You cannot separate the errors → `not met`.
 
 4. **List the loose ends — apart from the goals**
@@ -141,7 +142,7 @@ Finishing a session by hand takes several separate acts, and the first one — c
      - `Goals: NOT all met — <K> not met, <U> not verified, of <N>`
      - `Goals: none found in this session`
    - Withdrawn goals are not counted in `<N>`.
-   - Then one entry per goal: the goal in the user's words, its status, and the evidence. Put `not met` first, then `not verified`, then `met`, then `withdrawn`.
+   - Then one entry per goal: the goal in the user's words, its status, and the evidence; for a Definition-of-Done item, the text of its line and the note `holds, box not ticked` where it applies. Put `not met` first, then `not verified`, then `met`, then `withdrawn`.
    - Then the loose ends from step 4, or `Loose ends: none`.
    - Do not soften the verdict: no "essentially done", no "all met except". One unmet goal makes the first line `NOT all met`.
 
@@ -157,12 +158,19 @@ Read the verdict line of the goal report from the Goals Phase:
 - `Goals: all met` → continue in this same turn with the Commit Phase below. Keep the report: the Archive Phase sends it in full.
 - `Goals: none found in this session` → there is nothing to verify. Say so in one line and continue with the Commit Phase below.
 - `Goals: NOT all met` → write the full goal report to the user and stop. Do not commit, push or archive, and do not start fixing the unmet goal. End with one line: which goals block the finish, and that the user can ask to finish them or to close the session as it is.
-- The user replies that the session should be closed as it is → that is a new instruction from the user and it opens the gate: continue with the Commit Phase and name the unmet goals again in the final report.
+- The user replies that the session should be closed as it is → that is a new instruction from the user and it opens the gate: continue with the Commit Phase and name the unmet goals again in the final report. The Commit Phase unticks a ticked Definition-of-Done item the goal report gave as `not met`, with the reason in its line, and names it in its report.
 
 ### Commit Phase
 
 <step_by_step>
 
+0. **Definition of Done Ticks From the Preceding Report** _(only when a review or a goal check earlier in this run reported a state for Definition-of-Done items of this session's task file and no file of yours changed since that report; otherwise skip — a commit that no such report precedes writes no ticks)_
+   - The edits below go into the task file of this session only — for a child session of a swarm, its working file. Never edit a task file of another session: name it in the report and leave it.
+   - Tick every unticked Definition-of-Done item the report gave as `holds` or `met`, and write the date and what the report observed in the item's line. A goal that is `met` although its command is red only in files this session did not change is ticked with that note.
+   - Untick a ticked item the report gave as `does not hold` or `not met`, write the reason in its line, and name the item in the commit report.
+   - An item the report could not check (`cannot be checked from here`, `not verified`) keeps its box as it is.
+   - When a checkbox changed, set the frontmatter `status:` to the value the tick count gives (none ticked → `to do`, some → `in progress`, all → `done`); leave `superseded` alone; the project's own task rules win. An untick in a `done` task moves its status back here — the one place in this workflow where a task leaves `done`.
+   - This edit is the phase's own: it is not "a file of yours changed since the review" in step 1, and it is committed with the session's changes — in a commit of its own when it is the only change, which is why this step runs before step 1 can report "Nothing to commit". A task file git ignores is edited and not committed.
 1. **Gather Changes**
    - Collect all git state in a single command:
      `git status -s && echo '---DIFF---' && git diff && echo '---CACHED---' && git diff --cached && echo '---LOG---' && git log --oneline -5`
@@ -227,7 +235,7 @@ Read the verdict line of the goal report from the Goals Phase:
      2. Verify the staged content matches the group's intent — check which files are staged with `git status --short`. When step 1 reused a diff from a prior phase rather than reading one, that is the whole check: staging moves files and cannot change content you have already read, so do not run `git diff` in any form (`--cached`, `--stat`, per-file) to re-confirm it.
      3. **Task Status Lifecycle** (FR-DOC-TASK-LIFECYCLE) — for each staged task file under the resolved `tasks` role with `date:` frontmatter (skip legacy flat-path), first check frontmatter `status:`. If it is `superseded`, require/keep `superseded_by:` and skip DoD derivation because the stale original DoD no longer maps to current reality. Otherwise count top-level `- [ ]`/`- [x]` items in `## Definition of Done`. Derive `status`: `K=0→"to do"`, `0<K<N→"in progress"`, `K=N→"done"` (warn if no DoD). Rewrite frontmatter and `git add` if it differs. Idempotent. Never downgrade `done`. Warn-only on parse errors.
      4. Commit with a Conventional Commits message (including any task-status frontmatter edit).
-5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle action is the status derivation in step 4.3; `status: superseded` records are preserved.
+5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle actions are the Definition-of-Done ticks of step 0 and the status derivation in step 4.3; `status: superseded` records are preserved.
 6. **Verify That Nothing of Yours Is Left**
    - Run `git status` to confirm that every change of this session is committed. One is left → commit it, or say why it stays.
    - Other people's changes are still there, as they were before. That is the expected end state: do not investigate or report them.
@@ -425,7 +433,7 @@ Read the verdict line of the goal report from the Goals Phase:
 [ ] The user received the goal report in full — verdict line, then every goal with status and evidence — in the stop message or in the final report.
 [ ] Goals gate enforced: only `Goals: all met` proceeded; no unmet goal was repaired inside the run.
 [ ] Documentation sync performed: affected sections updated or justified skip.
-[ ] Commits used Conventional Commits format; task status auto-flipped from the Definition of Done.
+[ ] Commits used Conventional Commits format; the Definition-of-Done items the goal check found met are ticked in this session's task file; task status auto-flipped from the Definition of Done.
 [ ] Commit → Push gate enforced: no change of this session left uncommitted.
 [ ] Files this session did not change were not committed, listed or asked about, at the archive step included.
 [ ] Push Phase: no `--force` used; no question asked about the push — the upstream set and remote-only commits merged by the agent itself.
