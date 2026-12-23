@@ -47,7 +47,7 @@ Finishing a session by hand takes several separate acts, and the first one — c
 5. **A stop ends the run**: after a stop no later phase runs — no commit, no push, no reflection, no archive. Report which gate stopped you and why, then hand control back to the user and wait.
 6. **Nothing to commit is not a failure**: when the session changed no file, the Commit Phase reports "Nothing to commit". Treat that as a completed Commit Phase and continue with the gate after it.
 7. **Archive is the last act**: nothing is written, run or edited after the session is archived. A session with a parent never archives itself: the parent reads its working file first and then archives it. Never imitate archiving by deleting or moving transcripts, branches, worktrees or project files.
-8. **Session Scope**: compare the current `git status` with the git status snapshot from session start (available in system context). Files already modified or untracked at session start are outside the commit scope: note them, but do not commit them. If unsure which changes are yours, ask the user before staging.
+8. **Session Scope**: commit only the changes of this session — what you edited, what your commands generated, what your subagents did, and what the user calls theirs or asks you to commit. A file missing from the session-start status is not yours for that reason: a parallel session may have created it since. Leave everybody else's files alone: do not stage, edit, revert, stash, delete or ignore them, do not ask about them, and do not stop because of them. A change whose origin you cannot tell stays uncommitted and gets one line in the report. A session that changed no file has nothing to commit, whatever the tree holds.
 9. **A child's work is the child's**: the parent does not edit a child's code, tick a child's checkboxes, or answer a child's question for the operator. It never merges or deletes a child's unmerged branch without the operator's word, and never removes a worktree that holds uncommitted files.
 </rules>
 
@@ -128,6 +128,7 @@ Finishing a session by hand takes several separate acts, and the first one — c
    - `not verified` — nothing available here can confirm or refute it. Say what the user can run or look at to settle it.
    - `withdrawn` — the user cancelled it in this session.
    - A ticked checkbox whose evidence command fails is `not met`, and the report says that the box is ticked.
+   - **A command that is red only because of files this session did not change** does not make a goal `not met`: another session may be writing them in the same tree. It counts only when every error sits in such a file and none of them comes from this session's change — run the command on this session's files alone, where it can take paths, to show that. Then the status is `met`, and the evidence names the command, the file and the error. Do not fix the file or ask about it. You cannot separate the errors → `not met`.
 
 4. **List the loose ends — apart from the goals**
    - Run `git status --porcelain` and, if the branch has an upstream, `git rev-list --count @{u}..HEAD`.
@@ -166,6 +167,12 @@ Read the verdict line of the goal report from the Goals Phase:
    - Collect all git state in a single command:
      `git status -s && echo '---DIFF---' && git diff && echo '---CACHED---' && git diff --cached && echo '---LOG---' && git log --oneline -5`
    - If working directory is clean (no changes at all), report "Nothing to commit" and stop.
+   - **Pick out this session's changes — the later steps work on them alone.** "The changes", "the diff" and "changed files" below mean this set.
+     - Yours: what this session did — your own edits, the files your commands generated, the work of subagents you started — and any change the user calls theirs or asks you to commit ("I added X in Y", "commit my changes"), even when it predates the session. In a session that edited nothing, a request to commit the current changes covers the whole uncommitted set; a request to finish the session does not.
+     - A file missing from the git status of the session start is not yours for that reason: a parallel session may have created it since. Go by what you did.
+     - Everything else belongs to somebody else. Do not stage, edit, revert, stash, delete or ignore it, do not ask about it, and do not list it.
+     - You cannot tell whose a change is → leave it uncommitted, name it in one line of the report, and go on.
+     - Nothing of yours → report "Nothing to commit" and end this workflow's commit steps, whatever else the tree holds.
 2. **Documentation Sync** _(required — do not skip)_
    - **Determine scope**: look at the file paths from step 1. Classify the change:
      - **Infra-only**: all changed files are tests (`*_test.*`, `*.test.*`), CI (`.github/`), acceptance tests (`acceptance-tests/`), formatting, or dev-environment (`.devcontainer/`). → Skip doc sync. Output: `Documentation sync: skipped — infra-only changes (tests/CI/acceptance-tests)`.
@@ -205,29 +212,31 @@ Read the verdict line of the goal report from the Goals Phase:
      a skipped document from an unaffected one.
 3. **Commit Grouping**
    - Review the diff from step 1. Determine the primary business purpose.
-   - **Default: all changes → 1 commit.** Split only if:
+   - **Default: all of this session's changes → 1 commit.** Split only if:
      a. Changes serve genuinely different, unrelated purposes (no causal link), or
      b. The user explicitly requested a split.
    - Documentation describing a code change → same commit as that code.
    - Tests for a feature → same commit as that feature.
    - If splitting: use appropriate Conventional Commits types for each group.
-   - Hunk-level splitting (within a single file) — only when the user explicitly requests it.
+   - Splitting your own changes by hunk (within a single file) — only when the user explicitly requests it. Leaving out somebody else's hunk is not a split; step 4 always does it.
 4. **Commit Execution Loop**
    - **Iterate** through the planned groups:
-     1. Stage specific files for the group.
+     1. Stage the group's files by explicit path — never `git add -A` or `git add .`.
+        - **A file that also holds somebody else's edits**: stage your hunks only — write them to a patch and run `git apply --cached <patch>`. Where both edits touch the same lines, leave those lines uncommitted and say so in the report.
+        - **Files somebody else has already staged** stay out of the commit. Commit whole files with `git commit -m "<message>" -- <your files>`, which ignores the rest of the index. When you staged hunks, a path would take the whole file, so build the commit in a separate index instead, all in one shell call: `export GIT_INDEX_FILE=<scratch file>`, `git read-tree HEAD`, `git apply --cached <patch>`, `git commit`, `unset GIT_INDEX_FILE`, then `git reset -- <your files>` so that the real index matches the new commit.
      2. Verify the staged content matches the group's intent — check which files are staged with `git status --short`. When step 1 reused a diff from a prior phase rather than reading one, that is the whole check: staging moves files and cannot change content you have already read, so do not run `git diff` in any form (`--cached`, `--stat`, per-file) to re-confirm it.
      3. **Task Status Lifecycle** (FR-DOC-TASK-LIFECYCLE) — for each staged task file under the resolved `tasks` role with `date:` frontmatter (skip legacy flat-path), first check frontmatter `status:`. If it is `superseded`, require/keep `superseded_by:` and skip DoD derivation because the stale original DoD no longer maps to current reality. Otherwise count top-level `- [ ]`/`- [x]` items in `## Definition of Done`. Derive `status`: `K=0→"to do"`, `0<K<N→"in progress"`, `K=N→"done"` (warn if no DoD). Rewrite frontmatter and `git add` if it differs. Idempotent. Never downgrade `done`. Warn-only on parse errors.
      4. Commit with a Conventional Commits message (including any task-status frontmatter edit).
 5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle action is the status derivation in step 4.3; `status: superseded` records are preserved.
-6. **Verify Clean State**
-   - Run `git status` to confirm all changes are committed.
-   - If uncommitted changes remain, investigate and report to the user.
+6. **Verify That Nothing of Yours Is Left**
+   - Run `git status` to confirm that every change of this session is committed. One is left → commit it, or say why it stays.
+   - Other people's changes are still there, as they were before. That is the expected end state: do not investigate or report them.
 </step_by_step>
 
 ### Commit → Push Gate
 
 - Run `git status --porcelain`. Every file this session created or modified is committed. One of them still listed → stop and name it.
-- Files that were already modified or untracked at session start (rule 8) do not stop the push: they are not this session's work. List them — the Archive Phase asks about them.
+- Files this session did not change (rule 8) do not stop the push. Do not list them and do not ask about them.
 - The branch has no upstream and nothing to push to (`git remote` prints nothing) → skip the Push Phase, say so in one line, and continue with the Archive Phase.
 - Otherwise → enter the Push Phase. Invoking this workflow is the user's request to push, so the phase asks nothing: it sets the upstream of a branch that was never pushed and merges commits the remote has and the local branch does not. A merge conflict or a rejected push is a stop: the commits stay local, and a session with unpushed work is not archived.
 
@@ -355,7 +364,7 @@ Read the verdict line of the goal report from the Goals Phase:
 5. **Show the edits and commit them — no question here**
    - List what you changed, file by file: the path, the section, what the rule now says, and which finding it came from. The user can judge the edit from this list without opening a diff.
    - Then commit, in this same turn, without asking. A commit of edits already on disk adds no risk the edit did not, and one git command undoes both. Do not offer to commit, and do not wait for encouragement.
-   - Run `git status`. Stage only the files you edited in step 4, by explicit path — never `git add -A`, never `.`; a working tree you did not touch is not yours to commit.
+   - Run `git status`. Stage only the files you edited in step 4, by explicit path — never `git add -A`, never `.`; a working tree you did not touch is not yours to commit. A file that also holds somebody else's edits → stage your hunks only (`git apply --cached <patch>`); files somebody else has staged stay out of the commit.
    - Commit with type `agent` and a scope naming what you tightened: `agent: apply reflect-suggested improvements`, or narrower, e.g. `agent(commit): tighten the doc-audit gate`. The type is `agent` because the change is to the agent's own instructions — not `docs:`, `chore:` or `feat:`, whatever the file extension says. Never amend an existing commit.
    - **Do not skip this step by not editing.** If the audit produced findings and you applied none of them, say why in one line — silence here reads as a clean session, and it was not.
 
@@ -398,14 +407,10 @@ Read the verdict line of the goal report from the Goals Phase:
    - A parent, and a host tool that messages another session → send the parent one message: "<this session's title> finished: goals <verdict>; commits <SHAs> on <branch>, pushed <yes/no>; follow-ups <list or none>; not verified <list or none>. My state is in <working file path>; read it, then archive me." Do not wait for a reply.
    - A parent, and no such tool → say in one line that this host gives you no way to message the parent session, and that the operator tells the parent session (name its task file) that this child finished.
    - Never edit the parent's task file and never delete your own working file: closing this child's row and reading the file are the parent's job.
-   - A parent was found → say in one line that the parent archives this session when it closes it, and stop here. Do not run steps 3 and 4, and do not ask the user about archiving.
+   - A parent was found → say in one line that the parent archives this session when it closes it, and stop here. Do not run step 3, and do not ask the user about archiving.
 
-3. **Check what would be lost**
-   - Run `git status --porcelain`. On some hosts archiving a session also removes its working copy, and uncommitted files go with it.
-   - The output is empty → continue with step 4.
-   - Files are listed → name them and ask once: "These files are not committed and may be removed together with the session. Archive anyway?" Wait for the reply. A refusal → say that the session stays open and stop.
-
-4. **Archive the session with the host's own means**
+3. **Archive the session with the host's own means**
+   - Uncommitted files are no reason to ask or to wait: this session's own are committed, and the rest are not its business (rule 8).
    - Look at the tools you have in this session for one that archives or closes the current session (e.g. a session-archive tool in the Claude desktop app). Decide from the tool list alone; do not search the file system for a way.
    - Such a tool exists → call it for the current session. The invocation of this workflow is the user's request to archive; if the host asks the user for its own approval, that is the host's step, not yours. This call is the last action of the run — write nothing after it. If the host refuses or the user declines the approval, say so in one line and stop.
    - No such tool → say in one line that this host gives you no way to archive the session from inside it, and that the user can archive or close it in the host's interface. Then stop.
@@ -422,6 +427,7 @@ Read the verdict line of the goal report from the Goals Phase:
 [ ] Documentation sync performed: affected sections updated or justified skip.
 [ ] Commits used Conventional Commits format; task status auto-flipped from the Definition of Done.
 [ ] Commit → Push gate enforced: no change of this session left uncommitted.
+[ ] Files this session did not change were not committed, listed or asked about, at the archive step included.
 [ ] Push Phase: no `--force` used; no question asked about the push — the upstream set and remote-only commits merged by the agent itself.
 [ ] Post-push verification: `git rev-parse @{u}` matches `HEAD`.
 [ ] Push → Reflect gate enforced: the Reflect Phase ran after the push report, in the same turn.

@@ -27,9 +27,9 @@ Single user-invoked command that drives a task end-to-end and reaches the remote
 Gates between phases:
 
 - **Plan → Implement** — the user has selected a variant; otherwise stop.
-- **Implement → Review** — the project check exits 0 and `git status` is non-empty.
+- **Implement → Review** — the project check exits 0, or is red only in files this run did not change; and the run changed something.
 - **Review → Commit** — the verdict is Approve. Request Changes / Needs Discussion / crash → stop.
-- **Commit → Push** — `git status --porcelain` is empty, untracked files included; when pushing main/master with the remote ahead, the Push Phase asks before pushing.
+- **Commit → Push** — every change of this run is committed; other people's files in the tree do not count. When pushing main/master with the remote ahead, the Push Phase asks before pushing.
 - **Push → Reflect** — the push report does not end the run: the Reflect Phase follows in the same turn, whether the push succeeded or the user declined it. Only a run that got this far reaches it; a stop at an earlier gate ends the run and skips it.
 
 ## Context
@@ -44,13 +44,13 @@ ship is the terminal composite of the SDLC: by the time the agent exits, the wor
 1. **No skill re-entry**: all phases are inlined in full below; execute the steps directly. Do not invoke any plan, implement, review, commit, or push skill via the Skill tool: it would re-enter without the composite's gate logic, and the workflow would silently exit between phases. The rule is about skills, not agents: the worker dispatch a phase prescribes still happens — dispatch the Review Phase's Parallel Delegation subagents (e.g. `console-expert` via Task / Agent / `spawn_agent`) exactly as that step says.
 2. **Six Phases, Strict Order**: Plan, then Implement, then Review, then Commit, then Push, then Reflect, each finished before the next. Never interleave them or skip a gate.
 3. **Plan → Implement Gate**: the user selects a variant. Decline / abort → stop.
-4. **Implement → Review Gate**: the project check exits 0 and `git status` is non-empty; otherwise stop.
+4. **Implement → Review Gate**: the project check exits 0, or every error sits in a file this run did not change and none comes from its change; and the run changed something. Otherwise stop.
 5. **Verdict Gate**: only Approve proceeds to Commit. Request Changes / Needs Discussion / crash → stop. Report the phase output either way.
-6. **Commit → Push → Reflect Gates**: `git status --porcelain` is empty before the push — untracked files count, and Session Scope does not exempt them. The Push Phase's safety contract decides upstream, divergence and force. The push report does not end the run: the Reflect Phase follows it.
+6. **Commit → Push → Reflect Gates**: every change of this run is committed before the push; other people's files in the tree do not stop it. The Push Phase's safety contract decides upstream, divergence and force. The push report does not end the run: the Reflect Phase follows it.
 7. **No partial commit — and a stop ends the run**: any failure in an earlier phase (an error, a crash, a gate violation) stops the workflow, and a stop ends the run. No later phase runs after it, the Reflect Phase included: do not audit the session, edit instruction files, commit or push. Report which gate stopped you and why, then hand control back to the user and wait.
 8. **Transparency**: each phase reports its artefact (Plan path, Implement test results, Review verdict, Commit SHAs, Push remote ref).
 9. **Planning**: use a task management tool (e.g. `todo_write`, `todowrite`, `Task`) to track all phases as one plan.
-10. **Session Scope**: for Review, Commit, and Push, exclude files already modified or untracked at session start (compare with the git-status snapshot from system context). Files created during the Implement Phase are in scope. If unsure, ask before staging.
+10. **Session Scope**: review and commit only the changes of this session — what you edited, what your commands generated, what your subagents did, and what the user calls theirs or asks you to commit. A file missing from the session-start status is not yours for that reason: a parallel session may have created it since. Leave everybody else's files alone: do not stage, edit, revert, stash, delete or ignore them, do not ask about them, and do not stop because of them. A change whose origin you cannot tell stays uncommitted and gets one line in the report.
 </rules>
 
 ## Instructions
@@ -196,10 +196,10 @@ ship is the terminal composite of the SDLC: by the time the agent exits, the wor
    - When all Solution steps are implemented and CHECK is green, proceed to the final step.
 
 5. **Final Verification**
-   - Run the project check command one last time on the full project (not just the changed file). It exits 0, or fails only on tests in the baseline record (step 2) — list those as out-of-scope findings. A failure off the record is yours: fix it, then rerun the tests that failed and the modules covering the fix, not the whole suite.
+   - Run the project check command one last time on the full project (not just the changed file). It exits 0, or fails only on tests in the baseline record (step 2) or in files this session did not change and that do not depend on its change (another session may be writing them in the same tree) — list those as out-of-scope findings. A failure off the record is yours: fix it, then rerun the tests that failed and the modules covering the fix, not the whole suite.
    - Keep the baseline record file until the session ends: a review in the same session reads it instead of running the suite on the parent.
-   - Confirm `git status` is non-empty (otherwise the Solution was a no-op — surface that and stop).
-   - Confirm no scope creep: every changed file maps to a Solution bullet, apart from the plan file's action points.
+   - Confirm that you changed something (otherwise the Solution was a no-op — surface that and stop).
+   - Confirm no scope creep: every file you changed maps to a Solution bullet, apart from the plan file's action points. Files somebody else changed in the same tree do not count; leave them alone.
    - Confirm the plan file's `## Action Points` match what you observed: every finished action ticked with what closed it, every unfinished one open.
 
 6. **6. **Hand off to the next phase**
@@ -211,16 +211,16 @@ ship is the terminal composite of the SDLC: by the time the agent exits, the wor
 
 ### Implement → Review Gate
 
-- The project check did not exit 0 → stop. Do not enter the Review Phase.
-- `git status` is clean (no diff after Implement) → stop: there is nothing to review. Report "Implement Phase produced no changes — task may be doc-only or no-op; nothing to commit or push."
-- `git status` shows changes outside the Solution's scope (tooling, formatting, unrelated docs) → stop. Revert the out-of-scope edits and report.
+- The project check is red because of this run's change, or you cannot tell → stop. Do not enter the Review Phase. Red only in files this run did not change → name the file and the error in the report and go on.
+- This run changed no file → stop: there is nothing to review. Report "Implement Phase produced no changes — task may be doc-only or no-op; nothing to commit or push."
+- You changed something outside the Solution's scope (tooling, formatting, unrelated docs) → stop. Revert those edits of yours and report. Never revert a change you did not make.
 - Otherwise → enter the Review Phase.
 
 ### Review Phase
 
 <step_by_step>
 
-1. **Empty Diff Guard** — `git diff --stat`, `git diff --cached --stat`, `git status --short`. Stop only when all three are empty. A `??` entry in `git status --short` is a change: two empty `git diff --stat` outputs plus one untracked file mean a non-empty review, so proceed. System gitStatus snapshot can be stale (hooks / parallel processes); if live status shows unauthored files clean per snapshot, ask user before staging.
+1. **Empty Diff Guard** — `git diff --stat`, `git diff --cached --stat`, `git status --short`. Stop only when all three are empty. A `??` entry in `git status --short` is a change: two empty `git diff --stat` outputs plus one untracked file mean a non-empty review, so proceed. Files another session changed are out of scope (rule 7): leave them out and ask nothing about them.
 
 2. **Pre-flight Project Check**
    - **Pick the check/test command**: AGENTS.md/CLAUDE.md declares it → manifest detection (`deno.json` → `deno task check`/`test`; `package.json` → `check`/`lint`/`test` script; `Makefile check` → `make check`; `pyproject.toml` → `pytest`/`ruff check .`; `go.mod` → `go vet ./... && go test ./...`) → else "No automated checks configured" in the report and JiT subset disables (Rule 9). Do not guess. **"Declares it" means the instructions record an invocation** — a command line, or a task or script name that a manifest in the repository defines. A section that only names an interface (a "Standard Interface" list saying a `check` command exists) while the sections meant for the actual commands are empty declares nothing; fall through to manifest detection.
@@ -368,9 +368,15 @@ After completing the Review report:
 1. **Verify Unchanged State**
    - The diff and file list are already in context from the prior phase. Do not re-read them.
    - Run only `git status -s` to confirm nothing changed between phases.
-   - If new changes appeared (unexpected), report and stop.
-   - **Do not run `git diff` for the rest of this phase, in any form** — not `git diff`, not `--cached`, not `--stat`, not a single file path, not to confirm what you staged and not to compare the working tree with the index. You have already read this content, and `git add` moves files between index and working tree without altering what is inside them, so a second read returns what you already have and spends the context this phase exists to save. `git status -s` answers the only open question here: which files are staged.
+   - A file of yours changed since the review and you did not change it → report and stop: the verdict does not cover it. New changes in other files are somebody else's work and stop nothing.
+   - **Do not run `git diff` for the rest of this phase, in any form** — not `git diff`, not `--cached`, not `--stat`, not a single file path, not to confirm what you staged and not to compare the working tree with the index. You have already read this content, and `git add` moves files between index and working tree without altering what is inside them, so a second read returns what you already have and spends the context this phase exists to save. `git status -s` answers the only open question here: which files are staged. The one exception is a file that also holds somebody else's edits: read its diff to cut out your hunks.
    - **Do not run the project's tests or check command here either, for the same reason.** Verification belongs to the phase that already ran it, and this phase only adds comments, traceability markers and documentation, none of which change what the code does. Re-running the suite after adding a `[REF:...]` marker re-pays its whole cost to re-confirm a verdict already in your context. An edit that could change behaviour does not belong in this phase.
+   - **Pick out this session's changes — the later steps work on them alone.** "The changes", "the diff" and "changed files" below mean this set.
+     - Yours: what this session did — your own edits, the files your commands generated, the work of subagents you started — and any change the user calls theirs or asks you to commit ("I added X in Y", "commit my changes"), even when it predates the session. In a session that edited nothing, a request to commit the current changes covers the whole uncommitted set; a request to finish the session does not.
+     - A file missing from the git status of the session start is not yours for that reason: a parallel session may have created it since. Go by what you did.
+     - Everything else belongs to somebody else. Do not stage, edit, revert, stash, delete or ignore it, do not ask about it, and do not list it.
+     - You cannot tell whose a change is → leave it uncommitted, name it in one line of the report, and go on.
+     - Nothing of yours → report "Nothing to commit" and end this workflow's commit steps, whatever else the tree holds.
 2. **Documentation Sync** _(required — do not skip)_
    - **Determine scope**: look at the file paths from step 1. Classify the change:
      - **Infra-only**: all changed files are tests (`*_test.*`, `*.test.*`), CI (`.github/`), acceptance tests (`acceptance-tests/`), formatting, or dev-environment (`.devcontainer/`). → Skip doc sync. Output: `Documentation sync: skipped — infra-only changes (tests/CI/acceptance-tests)`.
@@ -410,29 +416,31 @@ After completing the Review report:
      a skipped document from an unaffected one.
 3. **Commit Grouping**
    - Review the diff from step 1. Determine the primary business purpose.
-   - **Default: all changes → 1 commit.** Split only if:
+   - **Default: all of this session's changes → 1 commit.** Split only if:
      a. Changes serve genuinely different, unrelated purposes (no causal link), or
      b. The user explicitly requested a split.
    - Documentation describing a code change → same commit as that code.
    - Tests for a feature → same commit as that feature.
    - If splitting: use appropriate Conventional Commits types for each group.
-   - Hunk-level splitting (within a single file) — only when the user explicitly requests it.
+   - Splitting your own changes by hunk (within a single file) — only when the user explicitly requests it. Leaving out somebody else's hunk is not a split; step 4 always does it.
 4. **Commit Execution Loop**
    - **Iterate** through the planned groups:
-     1. Stage specific files for the group.
+     1. Stage the group's files by explicit path — never `git add -A` or `git add .`.
+        - **A file that also holds somebody else's edits**: stage your hunks only — write them to a patch and run `git apply --cached <patch>`. Where both edits touch the same lines, leave those lines uncommitted and say so in the report.
+        - **Files somebody else has already staged** stay out of the commit. Commit whole files with `git commit -m "<message>" -- <your files>`, which ignores the rest of the index. When you staged hunks, a path would take the whole file, so build the commit in a separate index instead, all in one shell call: `export GIT_INDEX_FILE=<scratch file>`, `git read-tree HEAD`, `git apply --cached <patch>`, `git commit`, `unset GIT_INDEX_FILE`, then `git reset -- <your files>` so that the real index matches the new commit.
      2. Verify the staged content matches the group's intent — check which files are staged with `git status --short`. When step 1 reused a diff from a prior phase rather than reading one, that is the whole check: staging moves files and cannot change content you have already read, so do not run `git diff` in any form (`--cached`, `--stat`, per-file) to re-confirm it.
      3. **Task Status Lifecycle** (FR-DOC-TASK-LIFECYCLE) — for each staged task file under the resolved `tasks` role with `date:` frontmatter (skip legacy flat-path), first check frontmatter `status:`. If it is `superseded`, require/keep `superseded_by:` and skip DoD derivation because the stale original DoD no longer maps to current reality. Otherwise count top-level `- [ ]`/`- [x]` items in `## Definition of Done`. Derive `status`: `K=0→"to do"`, `0<K<N→"in progress"`, `K=N→"done"` (warn if no DoD). Rewrite frontmatter and `git add` if it differs. Idempotent. Never downgrade `done`. Warn-only on parse errors.
      4. Commit with a Conventional Commits message (including any task-status frontmatter edit).
 5. **Task files are never deleted** _(only if a task file was used in step 2)_ — task files of any shape (new-shape `date:` frontmatter or legacy flat-path) are persistent canonical records; `commit` keeps them regardless of DoD completion. The only lifecycle action is the status derivation in step 4.3; `status: superseded` records are preserved.
-6. **Verify Clean State**
-   - Run `git status` to confirm all changes are committed.
-   - If uncommitted changes remain, investigate and report to the user.
+6. **Verify That Nothing of Yours Is Left**
+   - Run `git status` to confirm that every change of this session is committed. One is left → commit it, or say why it stays.
+   - Other people's changes are still there, as they were before. That is the expected end state: do not investigate or report them.
 </step_by_step>
 
 ### Commit → Push Gate
 
-- `git status --porcelain` prints nothing. Modified, staged and untracked files all count: an untracked leftover blocks the push although it is not an edit. Any output → stop, list the files, and do not push.
-- **Session Scope (rule 10) does not open this gate.** Scope decides what you may commit, not whether the tree is fit to push. A file that was there at session start stays out of your commit and still blocks the push; "not mine to commit" is no reason to push past it. Name the files you are stopping on and let the user decide what happens to those files — delete, commit, or ignore. That is all they decide here: the gate has no "unless the user authorises it" clause, and no answer opens it while the file stays. An answer that leaves the file where it is leaves the gate shut, and the run ends there; the user knowing about the file is not consent to push.
+- Run `git status --porcelain` and look for the files this run created or changed, untracked ones included. One of them is still listed → stop, name it, and do not push.
+- Any other file is somebody else's (rule 10) and does not stop the push. Do not ask about it, and do not commit, delete, stash or ignore it to empty the list.
 - If the current branch is `main` / `master` and the remote is ahead, the Push Phase below asks the user before pushing (per FR-ATOM-PUSH safety contract); do not pre-empt that gate here.
 - Otherwise → enter the Push Phase. If the user declines the push at the Push Phase's first-push or divergence gate, stop: the commits stay local and can be pushed by hand later.
 
@@ -564,7 +572,7 @@ After completing the Review report:
 5. **Show the edits and commit them — no question here**
    - List what you changed, file by file: the path, the section, what the rule now says, and which finding it came from. The user can judge the edit from this list without opening a diff.
    - Then commit, in this same turn, without asking. A commit of edits already on disk adds no risk the edit did not, and one git command undoes both. Do not offer to commit, and do not wait for encouragement.
-   - Run `git status`. Stage only the files you edited in step 4, by explicit path — never `git add -A`, never `.`; a working tree you did not touch is not yours to commit.
+   - Run `git status`. Stage only the files you edited in step 4, by explicit path — never `git add -A`, never `.`; a working tree you did not touch is not yours to commit. A file that also holds somebody else's edits → stage your hunks only (`git apply --cached <patch>`); files somebody else has staged stay out of the commit.
    - Commit with type `agent` and a scope naming what you tightened: `agent: apply reflect-suggested improvements`, or narrower, e.g. `agent(commit): tighten the doc-audit gate`. The type is `agent` because the change is to the agent's own instructions — not `docs:`, `chore:` or `feat:`, whatever the file extension says. Never amend an existing commit.
    - **Do not skip this step by not editing.** If the audit produced findings and you applied none of them, say why in one line — silence here reads as a clean session, and it was not.
 
@@ -574,9 +582,8 @@ After completing the Review report:
    - **Write nothing after the question until the reply arrives.** A question followed in the same breath by "pushing now" is an announcement, not a question — the user never got to answer. **Do not answer it on the user's behalf**: no pre-authorization carries over to a push, whatever the calling workflow already did.
    - On `yes`: run `git push` with no flags, then verify `git rev-parse @{u}` matches `HEAD` and say so. **Never `--force`, never `--force-with-lease`, never `--set-upstream`.** If the branch has no upstream, or the remote has commits you do not, do not improvise: report it and tell the user to run the project's push workflow, which owns those decisions.
    - On `no`: the edits are not wanted. Undo the commit and the edits together — a declined improvement left sitting in the branch is the same unwanted change, one `git log` further away.
-     - **Check two things first, then it is one command.** (a) `git rev-parse HEAD` still equals the sha you reported — nothing landed on top of your commit. (b) `git status --porcelain` prints nothing — the tree carries no other work. Both hold by construction here: the earlier phases committed and pushed everything, and you committed your own edits in step 5.
-     - Both true → `git reset --hard HEAD~1`. That is the whole undo: the commit and the file contents go together, and there is nothing to restore by hand.
-     - Either check fails → **stop and change nothing.** A `--hard` reset discards uncommitted work outright, and whatever made those checks fail is work you did not put there. Report what you found, leave your commit in place, and let the user decide.
+     - **Check first**: `git rev-parse HEAD` still equals the sha you reported — nothing landed on top of your commit. It does not → stop, change nothing, report what you found, and let the user decide.
+     - Then run `git reset --keep HEAD~1`. That is the whole undo: the commit and the file contents go together, and there is nothing to restore by hand. Use `--keep`, never `--hard`: the tree may hold another session's uncommitted files. `--keep` leaves them alone, and git refuses the reset when a file of your commit carries an uncommitted edit. A refusal → stop, leave your commit in place, and report it.
      - Then confirm with `git log -1` that your commit is gone, and say in one line what you removed.
      - **Record what was declined, so the next session does not make the same edit.** Append one line per undone edit to `AGENTS.declined.md` in the repository root — create it with the heading `# Declined instruction edits` when it is missing: `- <YYYY-MM-DD> | <file> | <what the edit did, in one line> | reason: <the user's words, or "not given">`. Then `git add AGENTS.declined.md` and commit that file alone: `git commit AGENTS.declined.md -m "agent: record declined instruction edits"`. Do not ask about pushing this commit; it travels with the next push.
 
@@ -599,12 +606,12 @@ Output a combined summary:
 [ ] Plan Phase produced a task file under the resolved `tasks` role with required frontmatter.
 [ ] Plan → Implement gate enforced — Solution section filled only after user picked a variant.
 [ ] Implement Phase ran TDD (RED → GREEN → REFACTOR → CHECK).
-[ ] Implement → Review gate enforced: project check exit 0 and `git status` non-empty.
+[ ] Implement → Review gate enforced: project check green, or red only in files this run did not change; the run changed something.
 [ ] Review Phase produced structured report with verdict on first line.
 [ ] Verdict gate enforced: only Approve proceeded to Commit.
 [ ] Documentation sync performed.
 [ ] Commits used Conventional Commits format; task status auto-flipped per FR-DOC-TASK-LIFECYCLE.
-[ ] Commit → Push gate enforced: `git status --porcelain` empty (untracked included) before the Push Phase.
+[ ] Commit → Push gate enforced: no change of this run left uncommitted before the Push Phase; other people's files not touched, not asked about.
 [ ] Push → Reflect gate enforced: the Reflect Phase ran after the push report, in the same turn.
 [ ] No phase ran after a stop: if an earlier gate stopped the run, the Reflect Phase did not run and no instruction-file edit, commit or push happened after the stop.
 [ ] Push Phase: no `--force` used; `--force-with-lease` only with explicit per-push authorization; first-push gate satisfied; protected-branch divergence handled before push attempt.

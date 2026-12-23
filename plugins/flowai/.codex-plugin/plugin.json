@@ -1,6 +1,6 @@
 {
   "name": "flowai",
-  "version": "0.16.18",
+  "version": "0.16.19",
   "description": "Base commands and skills for development workflows (commit, plan, review, init, etc.)",
   "author": {
     "name": "korchasa"
