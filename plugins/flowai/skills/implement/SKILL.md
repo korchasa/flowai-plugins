@@ -78,8 +78,8 @@ The user has already produced a plan. The plan file is resolved through the `tas
    - Confirm the plan file's `## Action Points` match what you observed: every finished action ticked with what closed it, every unfinished one open.
    - Go through the plan file's `## Definition of Done` once, by the result of this final check: tick an item it shows holding, with the date and what you observed in the item's line; untick a ticked item it shows not holding, with the reason. An item with an `Evidence:` command of its own that the check did not run → run that command once, here. An item whose evidence is expensive or belongs to someone else (a manual confirmation, a deploy) stays open: name it in the final summary with what it waits for. Then set `status:` to the value the tick count gives.
 
-6. **6. **TOTAL STOP**
-   - Narrate the result upward, not as a diff. Report: (a) which requirements / Solution steps are now satisfied; (b) the class/method structure you produced or changed — names, responsibilities, and how they relate — in prose the human can follow without reading the code; (c) every above-class/method decision you made or surfaced (or "none — purely local"); (d) the final check result; (e) every Definition-of-Done item still open and what it waits for. The human can accept the work from this summary alone; reading the diff is optional.**
+6. **TOTAL STOP**
+   - Narrate the result upward, not as a diff. Report: (a) which requirements / Solution steps are now satisfied; (b) the class/method structure you produced or changed — names, responsibilities, and how they relate — in prose the human can follow without reading the code; (c) every above-class/method decision you made or surfaced (or "none — purely local"); (d) the final check result; (e) every Definition-of-Done item still open and what it waits for. The human can accept the work from this summary alone; reading the diff is optional.
 
 </step_by_step>
 

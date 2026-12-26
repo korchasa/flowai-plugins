@@ -205,10 +205,10 @@ ship is the terminal composite of the SDLC: by the time the agent exits, the wor
    - Confirm the plan file's `## Action Points` match what you observed: every finished action ticked with what closed it, every unfinished one open.
    - Go through the plan file's `## Definition of Done` once, by the result of this final check: tick an item it shows holding, with the date and what you observed in the item's line; untick a ticked item it shows not holding, with the reason. An item with an `Evidence:` command of its own that the check did not run → run that command once, here. An item whose evidence is expensive or belongs to someone else (a manual confirmation, a deploy) stays open: name it in the final summary with what it waits for. Then set `status:` to the value the tick count gives.
 
-6. **6. **Hand off to the next phase**
+6. **Hand off to the next phase**
    - Narrate the result upward, not as a diff: (a) requirements / Solution steps satisfied; (b) the class/method structure you produced or changed — names, responsibilities, relationships — in prose the human can follow without reading the code; (c) every above-class/method decision you made or surfaced (or "none — purely local"); (d) final check result; (e) every Definition-of-Done item still open and what it waits for.
    - Announce: "Implementation complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP. Continue immediately into the next phase.**
+   - Do not issue a TOTAL STOP. Continue immediately into the next phase.
 
 </step_by_step>
 
@@ -486,10 +486,7 @@ After completing the Review report:
 
 6. **Await CI** (FR-ATOM-PUSH.CI-AWAIT) — every stop in this step ends the atom: step 7 does not run after it.
    - Read AGENTS.md `## CI/CD` section.
-     - **Absent**: output `No CI declared in AGENTS.md — skipping CI await.` and continue to step 7 (`7. **Hand off to the next phase**
-   - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
-   - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.`).
+     - **Absent**: output `No CI declared in AGENTS.md — skipping CI await.` and continue to step 7.
      - **Malformed** (missing either `Provider:` or `Status command:`): stop with `## CI/CD section is malformed — required keys: Provider, Status command. Found: <list of present keys>.` Do not fall back silently.
      - **Well-formed**: continue.
    - **Resolve tunables** (optional keys in `## CI/CD`):
@@ -516,10 +513,10 @@ After completing the Review report:
         `CI failed for commit $SHA on branch <CURRENT>. Run URL: <URL or "not available">. Failed-job logs (truncated to 12 KB):\n<LOGS or "not available">\nDiagnose the root cause in a temporary git worktree of $SHA (git worktree add <scratch dir> $SHA), not in the current working tree, and remove that worktree when done. Do not apply a fix; report findings.`
      5. After `investigate` returns its report, stop: the push succeeded but the build is broken, and the user owns the remediation decision.
 
-7. **7. **Hand off to the next phase**
+7. **Hand off to the next phase**
    - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
    - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.**
+   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.
 
 </step_by_step>
 

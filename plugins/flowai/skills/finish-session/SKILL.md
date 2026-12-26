@@ -283,10 +283,7 @@ Read the verdict line of the goal report from the Goals Phase:
 
 6. **Await CI** (FR-ATOM-PUSH.CI-AWAIT) — every stop in this step ends the atom: step 7 does not run after it.
    - Read AGENTS.md `## CI/CD` section.
-     - **Absent**: output `No CI declared in AGENTS.md — skipping CI await.` and continue to step 7 (`7. **Hand off to the next phase**
-   - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
-   - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.`).
+     - **Absent**: output `No CI declared in AGENTS.md — skipping CI await.` and continue to step 7.
      - **Malformed** (missing either `Provider:` or `Status command:`): stop with `## CI/CD section is malformed — required keys: Provider, Status command. Found: <list of present keys>.` Do not fall back silently.
      - **Well-formed**: continue.
    - **Resolve tunables** (optional keys in `## CI/CD`):
@@ -313,10 +310,10 @@ Read the verdict line of the goal report from the Goals Phase:
         `CI failed for commit $SHA on branch <CURRENT>. Run URL: <URL or "not available">. Failed-job logs (truncated to 12 KB):\n<LOGS or "not available">\nDiagnose the root cause in a temporary git worktree of $SHA (git worktree add <scratch dir> $SHA), not in the current working tree, and remove that worktree when done. Do not apply a fix; report findings.`
      5. After `investigate` returns its report, stop: the push succeeded but the build is broken, and the user owns the remediation decision.
 
-7. **7. **Hand off to the next phase**
+7. **Hand off to the next phase**
    - Final report: target branch, upstream, pushed SHA, post-push verification result, CI await result (`skipped`, `green`, or `not reached — stopped earlier`).
    - Announce: "Push complete; entering the next phase of the composite workflow."
-   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.**
+   - Do not issue a TOTAL STOP, and do not wait for the user to tell you to carry on. The push report reads like the end of the work, but in `ship` and `ship-from-plan` the Reflect Phase follows it in this same turn.
 
 </step_by_step>
 
